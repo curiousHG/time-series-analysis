@@ -17,7 +17,7 @@ from sqlmodel import col, delete, func, select
 from core.database import get_session
 from core.models import AmfiScheme, MfNav, MfSchemeMetrics
 from core.timing import timeit
-from data.constants import METRIC_FIELDS
+from data.constants import METRIC_FIELDS, STRUCTURED_METRIC_FIELDS
 from data.repositories.scheme_codes import resolve_codes_with_synthetic
 
 logger = logging.getLogger("data.repositories.scheme_metrics")
@@ -39,7 +39,7 @@ def load_metrics(scheme_names: list[str] | None = None) -> pl.DataFrame:
     return pl.DataFrame(
         {
             "scheme_name": [r[0] for r in rows],
-            **{f: [getattr(r[1], f) for r in rows] for f in METRIC_FIELDS},
+            **{f: [getattr(r[1], f) for r in rows] for f in METRIC_FIELDS if f not in STRUCTURED_METRIC_FIELDS},
             "computed_at": [r[1].computed_at for r in rows],
             "computed_at_nav_date": [r[1].computed_at_nav_date for r in rows],
         }
@@ -128,3 +128,15 @@ def clear_metrics(scheme_names: list[str] | None = None) -> int:
             result = session.exec(delete(MfSchemeMetrics))
         session.commit()
     return getattr(result, "rowcount", 0) or 0
+
+
+def load_style_weights(scheme_codes: list[int] | None = None) -> dict[int, dict[str, float]]:
+    """{scheme_code: factor weights} from the latest style analysis; schemes without one are omitted."""
+    stmt = select(MfSchemeMetrics.scheme_code, MfSchemeMetrics.style_weights_3y).where(
+        col(MfSchemeMetrics.style_weights_3y).is_not(None)
+    )
+    if scheme_codes:
+        stmt = stmt.where(col(MfSchemeMetrics.scheme_code).in_(scheme_codes))
+    with get_session() as session:
+        rows = session.exec(stmt).all()
+    return {int(code): {k: float(v) for k, v in weights.items()} for code, weights in rows if weights}

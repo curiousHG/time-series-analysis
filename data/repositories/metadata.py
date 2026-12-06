@@ -248,3 +248,14 @@ def load_metadata_benchmarks(scheme_names: list[str]) -> dict[str, str | None]:
             .where(col(AmfiScheme.scheme_name).in_(scheme_names))
         ).all()
     return {r[0]: r[1] for r in rows if r[1]}
+
+
+def load_expense_ratios(scheme_names: list[str]) -> dict[str, float | None]:
+    """{scheme_name: expense ratio in percent (e.g. 1.25)} for every scheme with a metadata row."""
+    with get_session() as session:
+        rows = session.exec(
+            select(AmfiScheme.scheme_name, MfMetadata.expense_ratio)
+            .join(MfMetadata, MfMetadata.scheme_code == AmfiScheme.scheme_code)
+            .where(col(AmfiScheme.scheme_name).in_(scheme_names))
+        ).all()
+    return {r[0]: r[1] for r in rows}

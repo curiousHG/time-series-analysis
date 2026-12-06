@@ -14,7 +14,7 @@ from services.benchmarks import resolve_benchmark_symbol
 from services.mf.metrics import compute_tracking_error
 from ui.charts import theme
 from ui.components.metric_tiles import Kpi, render_kpi_row
-from ui.constants import RF_DAILY
+from ui.constants import RISK_FREE
 from ui.views.mutual_fund.context import load_index_returns
 
 if TYPE_CHECKING:
@@ -38,12 +38,12 @@ def render(ctx: FundContext) -> None:
         except Exception:
             return float("nan")
 
-    sharpe_1y = _q(qs.stats.sharpe, last_year, rf=RF_DAILY)
-    sortino_1y = _q(qs.stats.sortino, last_year, rf=RF_DAILY)
+    sharpe_1y = _q(qs.stats.sharpe, last_year, rf=RISK_FREE)
+    sortino_1y = _q(qs.stats.sortino, last_year, rf=RISK_FREE)
     vol_1y = _q(qs.stats.volatility, last_year)
     max_dd_1y = _q(qs.stats.max_drawdown, last_year)
-    sharpe_3y = _q(qs.stats.sharpe, last_3y, rf=RF_DAILY)
-    sortino_3y = _q(qs.stats.sortino, last_3y, rf=RF_DAILY)
+    sharpe_3y = _q(qs.stats.sharpe, last_3y, rf=RISK_FREE)
+    sortino_3y = _q(qs.stats.sortino, last_3y, rf=RISK_FREE)
     vol_3y = _q(qs.stats.volatility, last_3y)
     max_dd_all = _q(qs.stats.max_drawdown, returns)
 

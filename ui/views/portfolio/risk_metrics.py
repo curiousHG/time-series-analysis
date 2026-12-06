@@ -40,8 +40,8 @@ def render(pv: pd.DataFrame, mapped: pl.DataFrame):
 
 
 def _render_summary_metrics(returns: pd.Series):
-    sharpe = qs.stats.sharpe(returns, rf=RISK_FREE / 252)
-    sortino = qs.stats.sortino(returns, rf=RISK_FREE / 252)
+    sharpe = qs.stats.sharpe(returns, rf=RISK_FREE)
+    sortino = qs.stats.sortino(returns, rf=RISK_FREE)
     calmar = qs.stats.calmar(returns)
     gp = qs.stats.gain_to_pain_ratio(returns)
     vol = qs.stats.volatility(returns) * 100

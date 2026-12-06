@@ -2,6 +2,8 @@
 
 import datetime
 
+from sqlalchemy import Column
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlmodel import Field, SQLModel
 
 from core.constants import TABLE_ARGS
@@ -206,6 +208,29 @@ class MfSchemeMetrics(SQLModel, table=True):
     beta_1y: float | None = None
     r2_1y: float | None = None
     tracking_error_1y: float | None = None
+
+    vol_3y: float | None = None
+    sharpe_3y: float | None = None
+    sortino_3y: float | None = None
+    max_dd_3y: float | None = None
+    psr_3y: float | None = None
+    excess_3y: float | None = None
+    excess_5y: float | None = None
+    alpha_3y: float | None = None
+    beta_3y: float | None = None
+    te_3y: float | None = None
+    ir_3y: float | None = None
+    ir_5y: float | None = None
+    gross_ir_3y: float | None = None
+    up_capture_3y: float | None = None
+    down_capture_3y: float | None = None
+    beat_rate_1y_windows: float | None = None
+    style_alpha_3y: float | None = None
+    style_alpha_t_3y: float | None = None
+    style_r2_3y: float | None = None
+    style_weights_3y: dict | None = Field(default=None, sa_column=Column(JSONB, nullable=True))
+    benchmark_symbol: str | None = None
+    benchmark_basis: str | None = None
 
     inception_date: datetime.date | None = None
 

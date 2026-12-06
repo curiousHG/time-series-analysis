@@ -225,3 +225,34 @@ def resolve_benchmark_symbol(benchmark_name: str | None) -> str | None:
         return None
     normalised = _normalise_benchmark(benchmark_name)
     return BENCHMARK_SYMBOL_MAP.get(normalised) or _parent_universe_fallback(normalised)
+
+
+TRI_NAME: dict[str, str] = {
+    "^NSEI": "Nifty 50",
+    "Nifty 100": "Nifty 100",
+    "Nifty 200": "Nifty 200",
+    "Nifty 500": "Nifty 500",
+    "Nifty Next 50": "Nifty Next 50",
+    "Nifty Midcap 150": "Nifty Midcap 150",
+    "Nifty Smallcap 250": "Nifty Smallcap 250",
+    "NIFTY Midcap 100": "NIFTY Midcap 100",
+    "NIFTY Smallcap 100": "NIFTY Smallcap 100",
+    "Nifty Midcap 50": "Nifty Midcap 50",
+    "Nifty Bank": "Nifty Bank",
+    "Nifty IT": "Nifty IT",
+    "Nifty Pharma": "Nifty Pharma",
+    "Nifty FMCG": "Nifty FMCG",
+    "Nifty Auto": "Nifty Auto",
+    "Nifty Metal": "Nifty Metal",
+    "Nifty Energy": "Nifty Energy",
+}
+
+FACTOR_TRI: dict[str, str] = {
+    "Large": "Nifty 50",
+    "Mid": "Nifty Midcap 150",
+    "Small": "Nifty Smallcap 250",
+    "Value": "Nifty500 Value 50",
+    "Momentum": "Nifty200 Momentum 30",
+    "Quality": "Nifty200 Quality 30",
+    "LowVol": "Nifty100 Low Volatility 30",
+}

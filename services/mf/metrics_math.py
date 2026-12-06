@@ -8,7 +8,7 @@ from dataclasses import dataclass
 import pandas as pd
 import quantstats as qs
 
-from services.constants import RF_DAILY, TRADING_DAYS
+from services.constants import RISK_FREE_ANNUAL, TRADING_DAYS
 
 
 def windowed_cagr(nav: pd.Series, days: int) -> float | None:
@@ -142,7 +142,7 @@ def compute_metrics_from_returns(returns: pd.Series) -> dict:
     if len(last_year) < TRADING_DAYS:
         return out
     out["vol_1y"] = float(qs.stats.volatility(last_year))
-    out["sharpe_1y"] = float(qs.stats.sharpe(last_year, rf=RF_DAILY))
+    out["sharpe_1y"] = float(qs.stats.sharpe(last_year, rf=RISK_FREE_ANNUAL))
     out["max_dd_1y"] = float(qs.stats.max_drawdown(last_year))
     cum = (1.0 + last_year).prod()
     if cum > 0:

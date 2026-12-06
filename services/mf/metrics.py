@@ -6,7 +6,7 @@ import datetime
 import logging
 import math
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, TypeVar
 
 import pandas as pd
 import quantstats as qs
@@ -14,16 +14,24 @@ import quantstats as qs
 from core.timing import timed, timeit
 from data.repositories.amfi import get_scheme_code, load_sub_categories
 from data.repositories.holdings import load_holding_weights
-from data.repositories.metadata import load_metadata_benchmarks
+from data.repositories.metadata import load_expense_ratios, load_metadata_benchmarks
 from data.repositories.nav import load_nav_points, load_scheme_names_with_nav
 from data.repositories.scheme_codes import resolve_codes
 from data.repositories.scheme_metrics import clear_metrics, find_stale_schemes, load_metrics, upsert_metrics
-from data.repositories.stock_ohlcv import ensure_stock_data, refresh_stock_to_today
-from services.benchmarks import benchmark_for_fund, daily_returns_from_ohlcv
-from services.constants import RF_DAILY, TRADING_DAYS
+from services.benchmarks import benchmark_for_fund
+from services.constants import RISK_FREE_ANNUAL, TRADING_DAYS
+from services.mf.benchmark_returns import benchmark_total_returns, factor_total_returns
+from services.mf.evidence_math import (
+    capture_ratios,
+    excess_and_ir,
+    period_returns,
+    probabilistic_sharpe,
+    style_analysis,
+)
 from services.mf.metrics_math import (
     absolute_return_or_nan,
     compute_alpha_beta,
+    rolling_beat_rate,
     rolling_cagr_stats,
     safe_stat,
     windowed_cagr,
@@ -35,9 +43,21 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+_Frame = TypeVar("_Frame", pd.Series, pd.DataFrame)
+
 _DEFUNCT_AFTER_DAYS = 270
 _MAX_PLAUSIBLE_DAILY_RETURN = 1.0
 _PERCENT_SCALE_MIN_TOTAL = 1.5
+_THREE_YEARS = TRADING_DAYS * 3
+_FIVE_YEARS = TRADING_DAYS * 5
+_WEEKS_PER_YEAR = 52
+_RF_WEEKLY = RISK_FREE_ANNUAL / _WEEKS_PER_YEAR
+_EVIDENCE_KEYS = (
+    "vol_3y", "sharpe_3y", "sortino_3y", "max_dd_3y", "psr_3y",
+    "excess_3y", "excess_5y", "alpha_3y", "beta_3y", "te_3y", "ir_3y", "ir_5y", "gross_ir_3y",
+    "up_capture_3y", "down_capture_3y", "beat_rate_1y_windows",
+    "style_alpha_3y", "style_alpha_t_3y", "style_r2_3y",
+)  # fmt: skip
 
 
 def nav_series(scheme_name: str) -> pd.Series:
@@ -93,14 +113,108 @@ def _holdings_composition(scheme_name: str) -> dict[str, float]:
     }
 
 
+def _weekly_pair(fund: pd.Series, bench: pd.Series) -> tuple[pd.Series, pd.Series]:
+    """Weekly fund and benchmark returns over their shared daily dates."""
+    common = pd.concat([fund.rename("f"), bench.rename("b")], axis=1, join="inner").dropna()
+    return period_returns(common["f"], "W"), period_returns(common["b"], "W")
+
+
+def _style_metrics(fund_3y: pd.Series, factor_returns: pd.DataFrame) -> dict[str, float | dict[str, float]]:
+    weekly_fund = period_returns(fund_3y, "W")
+    weekly_factors = pd.DataFrame({c: period_returns(factor_returns[c].dropna(), "W") for c in factor_returns})
+    weekly_factors = weekly_factors.reindex(weekly_fund.index).dropna()
+    fit = style_analysis(
+        weekly_fund.reindex(weekly_factors.index), weekly_factors, _WEEKS_PER_YEAR, rf_per_period=_RF_WEEKLY
+    )
+    if fit is None:
+        return {}
+    return {
+        "style_alpha_3y": fit.alpha,
+        "style_alpha_t_3y": fit.alpha_t,
+        "style_r2_3y": fit.r2,
+        "style_weights_3y": {k: round(float(v), 4) for k, v in fit.weights.items()},
+    }
+
+
+def _relative_metrics(
+    returns: pd.Series,
+    nav: pd.Series,
+    benchmark: pd.Series,
+    factor_returns: pd.DataFrame | None,
+    ter: float | None,
+) -> dict[str, float | dict[str, float] | None]:
+    """Benchmark-relative 3Y/5Y evidence metrics; keys absent when the history or overlap is insufficient."""
+    out: dict[str, float | dict[str, float] | None] = {}
+    if len(returns) >= _THREE_YEARS:
+        fund_3y = returns.iloc[-_THREE_YEARS:]
+        bench_3y = benchmark.loc[fund_3y.index[0] : fund_3y.index[-1]]
+        ab = compute_alpha_beta(fund_3y, bench_3y)
+        if ab is not None:
+            out["alpha_3y"], out["beta_3y"] = ab.alpha, ab.beta
+        weekly_fund, weekly_bench = _weekly_pair(fund_3y, bench_3y)
+        stats = excess_and_ir(weekly_fund, weekly_bench, _WEEKS_PER_YEAR, ter)
+        if stats is not None:
+            out.update(excess_3y=stats.excess, te_3y=stats.te, ir_3y=stats.ir, gross_ir_3y=stats.gross_ir)
+        captures = capture_ratios(period_returns(fund_3y, "M"), period_returns(bench_3y, "M"))
+        if captures is not None:
+            out["up_capture_3y"], out["down_capture_3y"] = captures
+        if factor_returns is not None and not factor_returns.empty:
+            out.update(_style_metrics(fund_3y, factor_returns))
+    if len(returns) >= _FIVE_YEARS:
+        fund_5y = returns.iloc[-_FIVE_YEARS:]
+        weekly_fund, weekly_bench = _weekly_pair(fund_5y, benchmark.loc[fund_5y.index[0] : fund_5y.index[-1]])
+        stats = excess_and_ir(weekly_fund, weekly_bench, _WEEKS_PER_YEAR, ter)
+        if stats is not None:
+            out["excess_5y"], out["ir_5y"] = stats.excess, stats.ir
+    out["beat_rate_1y_windows"] = rolling_beat_rate(nav, (1.0 + benchmark).cumprod(), TRADING_DAYS)
+    return out
+
+
+def _absolute_3y_metrics(returns: pd.Series) -> dict[str, float | None]:
+    if len(returns) < _THREE_YEARS:
+        return {}
+    last_3y = returns.iloc[-_THREE_YEARS:]
+    weekly = period_returns(last_3y, "W")
+    return {
+        "vol_3y": safe_stat(qs.stats.volatility, last_3y),
+        "sharpe_3y": safe_stat(qs.stats.sharpe, last_3y, rf=RISK_FREE_ANNUAL),
+        "sortino_3y": safe_stat(qs.stats.sortino, last_3y, rf=RISK_FREE_ANNUAL),
+        "max_dd_3y": safe_stat(qs.stats.max_drawdown, last_3y),
+        "psr_3y": probabilistic_sharpe(weekly - _RF_WEEKLY),
+    }
+
+
+def on_fund_calendar(returns: _Frame, dates: pd.DatetimeIndex) -> _Frame:
+    """Daily index returns re-based onto a fund's NAV dates, so both sides of every return span the same days.
+
+    Index levels are carried forward to each NAV date before differencing: a session only one side traded
+    (a Sunday Budget or Muhurat session) folds into the next shared day instead of misaligning the pair.
+    Rebuilt from raw arrays so concurrent workers never share a pandas index, whose lazy engine is not thread-safe.
+    """
+    private_index = pd.DatetimeIndex(returns.index.to_numpy())
+    if isinstance(returns, pd.DataFrame):
+        private = pd.DataFrame(returns.to_numpy(), index=private_index, columns=list(returns.columns))
+    else:
+        private = pd.Series(returns.to_numpy(), index=private_index, name=returns.name)
+    levels = (1.0 + private.fillna(0.0)).cumprod()
+    on_dates = levels.reindex(levels.index.union(dates)).ffill().reindex(dates)
+    return on_dates.pct_change(fill_method=None).dropna(how="all")
+
+
 @timeit("mf_metrics.compute_metrics_for_scheme", slow_threshold_ms=50)
 def compute_metrics_for_scheme(
     scheme_name: str,
     benchmark_returns: pd.Series | None = None,
+    *,
+    benchmark_symbol: str | None = None,
+    benchmark_basis: str | None = None,
+    factor_returns: pd.DataFrame | None = None,
+    ter: float | None = None,
 ) -> dict | None:
     """Metrics dict (keys mirror data.constants.METRIC_FIELDS + `scheme_name`), or None if < ~1Y history.
 
-    `benchmark_returns` (e.g. Nifty 50 daily returns) populates alpha/beta/r2/tracking-error; NaN without it.
+    `benchmark_returns` (e.g. Nifty 50 daily total returns) populates the alpha/beta/TE and 3Y/5Y relative
+    metrics; NaN without it. `factor_returns` adds style analysis; `ter` (decimal) nets the fund's information ratio.
     """
     if "segregated" in scheme_name.lower():
         return None
@@ -130,10 +244,15 @@ def compute_metrics_for_scheme(
         if len(returns) < TRADING_DAYS:
             return None
 
+    if benchmark_returns is not None and not benchmark_returns.empty:
+        benchmark_returns = on_fund_calendar(benchmark_returns, nav.index)
+    if factor_returns is not None and not factor_returns.empty:
+        factor_returns = on_fund_calendar(factor_returns, nav.index)
+
     last_year = returns.iloc[-TRADING_DAYS:]
 
-    sharpe = safe_stat(qs.stats.sharpe, last_year, rf=RF_DAILY)
-    sortino = safe_stat(qs.stats.sortino, last_year, rf=RF_DAILY)
+    sharpe = safe_stat(qs.stats.sharpe, last_year, rf=RISK_FREE_ANNUAL)
+    sortino = safe_stat(qs.stats.sortino, last_year, rf=RISK_FREE_ANNUAL)
     calmar = safe_stat(qs.stats.calmar, last_year)
     gain_to_pain = safe_stat(qs.stats.gain_to_pain_ratio, last_year)
     vol = safe_stat(qs.stats.volatility, last_year)
@@ -182,7 +301,16 @@ def compute_metrics_for_scheme(
         if te is not None:
             tracking_err = te
 
+    evidence = dict.fromkeys(_EVIDENCE_KEYS, math.nan)
+    evidence.update(_absolute_3y_metrics(returns))
+    if benchmark_returns is not None and not benchmark_returns.empty:
+        evidence.update(_relative_metrics(returns, nav, benchmark_returns, factor_returns, ter))
+
     return {
+        **evidence,
+        "style_weights_3y": evidence.get("style_weights_3y"),
+        "benchmark_symbol": benchmark_symbol,
+        "benchmark_basis": benchmark_basis,
         "scheme_name": scheme_name,
         "cagr_1y": windowed_cagr(nav, TRADING_DAYS),
         "cagr_3y": windowed_cagr(nav, TRADING_DAYS * 3),
@@ -257,32 +385,6 @@ def compute_tracking_error(scheme_name: str, benchmark_returns: pd.Series, windo
     return float(diff.std() * math.sqrt(TRADING_DAYS))
 
 
-def _load_benchmark_returns(symbol: str) -> pd.Series:
-    """Daily returns for a benchmark index from stock_ohlcv, force-refreshed to today."""
-    try:
-        today, db_max = refresh_stock_to_today(symbol)
-        if db_max is None:
-            logger.warning("Benchmark %s refresh returned no rows — CAPM stats vs it will be NaN", symbol)
-            return pd.Series(dtype="float64")
-        if db_max < today:
-            logger.info(
-                "Benchmark %s %d day(s) behind today (weekend/holiday) — using last available",
-                symbol,
-                (today - db_max).days,
-            )
-    except Exception:
-        logger.exception("Forced refresh of benchmark %s failed — using whatever's in DB", symbol)
-
-    end = pd.Timestamp.today().to_pydatetime()
-    start = (pd.Timestamp.today() - pd.DateOffset(years=10)).to_pydatetime()
-    try:
-        df = ensure_stock_data(symbol, start, end)
-    except Exception:
-        logger.exception("Failed to load benchmark %s — alpha/beta/TE will be NaN", symbol)
-        return pd.Series(dtype="float64")
-    return daily_returns_from_ohlcv(df, symbol)
-
-
 @timeit("mf_metrics.recompute_metrics")
 def recompute_metrics(scheme_names: list[str] | None = None, *, max_workers: int = 4) -> int:
     """Recompute and persist metrics for `scheme_names` (or every scheme with NAV); returns rows upserted.
@@ -301,10 +403,22 @@ def recompute_metrics(scheme_names: list[str] | None = None, *, max_workers: int
     bench_sym_by_name = {n: benchmark_for_fund(subcats.get(n), meta_bench.get(n)) for n in scheme_names}
     distinct_syms = sorted({s for s in bench_sym_by_name.values() if s})
     logger.info("recompute: %d funds across %d benchmark(s): %s", len(scheme_names), len(distinct_syms), distinct_syms)
-    bench_cache = {sym: _load_benchmark_returns(sym) for sym in distinct_syms}
+    bench_cache = {sym: benchmark_total_returns(sym) for sym in distinct_syms}
+    factor_returns = factor_total_returns()
+    ters = {n: (pct / 100.0 if pct is not None else None) for n, pct in load_expense_ratios(scheme_names).items()}
 
-    def _bench_for(name: str) -> pd.Series | None:
-        return bench_cache.get(bench_sym_by_name.get(name) or "")
+    def _submit(pool: ThreadPoolExecutor, name: str):
+        symbol = bench_sym_by_name.get(name)
+        returns, basis = bench_cache.get(symbol or "", (None, None))
+        return pool.submit(
+            compute_metrics_for_scheme,
+            name,
+            returns,
+            benchmark_symbol=symbol,
+            benchmark_basis=basis,
+            factor_returns=factor_returns,
+            ter=ters.get(name),
+        )
 
     rows: list[dict] = []
     skipped: list[str] = []
@@ -312,7 +426,7 @@ def recompute_metrics(scheme_names: list[str] | None = None, *, max_workers: int
         timed(f"mf_metrics.recompute_metrics.parallel(n={len(scheme_names)})"),
         ThreadPoolExecutor(max_workers=max_workers) as pool,
     ):
-        futures = {pool.submit(compute_metrics_for_scheme, n, _bench_for(n)): n for n in scheme_names}
+        futures = {_submit(pool, n): n for n in scheme_names}
         for future in as_completed(futures):
             name = futures[future]
             try:

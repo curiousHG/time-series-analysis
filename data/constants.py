@@ -79,10 +79,19 @@ METRIC_FIELDS: tuple[str, ...] = (
     "pct_equity", "pct_debt", "pct_cash",
     "pct_top3", "pct_top5", "pct_top10",
     "alpha_1y", "beta_1y", "r2_1y", "tracking_error_1y",
+    "vol_3y", "sharpe_3y", "sortino_3y", "max_dd_3y", "psr_3y",
+    "excess_3y", "excess_5y", "alpha_3y", "beta_3y", "te_3y", "ir_3y", "ir_5y", "gross_ir_3y",
+    "up_capture_3y", "down_capture_3y", "beat_rate_1y_windows",
+    "style_alpha_3y", "style_alpha_t_3y", "style_r2_3y", "style_weights_3y",
+    "benchmark_symbol", "benchmark_basis",
     "rolling_1y_min", "rolling_1y_median", "rolling_1y_mean", "rolling_1y_max",
     "rolling_3y_min", "rolling_3y_median", "rolling_3y_mean", "rolling_3y_max",
     "rolling_5y_min", "rolling_5y_median", "rolling_5y_mean", "rolling_5y_max",
     "inception_date", "last_nav", "last_nav_date", "history_days",
 )  # fmt: skip
 
-METRIC_COLS = [c for c in MfSchemeMetrics.__table__.columns if c.name != "scheme_code"]
+STRUCTURED_METRIC_FIELDS: tuple[str, ...] = ("style_weights_3y",)
+
+METRIC_COLS = [
+    c for c in MfSchemeMetrics.__table__.columns if c.name != "scheme_code" and c.name not in STRUCTURED_METRIC_FIELDS
+]

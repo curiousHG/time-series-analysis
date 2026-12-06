@@ -77,3 +77,19 @@ def test_portfolio_axis_metrics_short_series_nan():
 
     short = pd.Series([0.001] * 100, index=_dates(100))
     assert all(np.isnan(v) for v in portfolio_axis_metrics(short).values())
+
+
+def test_sharpe_uses_annual_risk_free_rate():
+    import numpy as np
+    import pandas as pd
+
+    from services.constants import RISK_FREE_ANNUAL, TRADING_DAYS
+    from services.mf.metrics_math import compute_metrics_from_returns
+
+    returns = pd.Series(
+        np.random.RandomState(1).normal(0.0006, 0.01, TRADING_DAYS),
+        index=pd.bdate_range("2025-01-01", periods=TRADING_DAYS),
+    )
+    rf_daily = (1 + RISK_FREE_ANNUAL) ** (1 / TRADING_DAYS) - 1
+    expected = (returns - rf_daily).mean() / returns.std(ddof=1) * np.sqrt(TRADING_DAYS)
+    assert compute_metrics_from_returns(returns)["sharpe_1y"] == pytest.approx(expected, rel=1e-6)
