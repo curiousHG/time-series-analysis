@@ -81,6 +81,7 @@ METRIC_FIELDS: tuple[str, ...] = (
     "alpha_1y", "beta_1y", "r2_1y", "tracking_error_1y",
     "vol_3y", "sharpe_3y", "sortino_3y", "max_dd_3y", "psr_3y",
     "excess_3y", "excess_5y", "alpha_3y", "beta_3y", "te_3y", "ir_3y", "ir_5y", "gross_ir_3y",
+    "te_5y", "gross_ir_5y",
     "up_capture_3y", "down_capture_3y", "beat_rate_1y_windows",
     "style_alpha_3y", "style_alpha_t_3y", "style_r2_3y", "style_weights_3y",
     "benchmark_symbol", "benchmark_basis",

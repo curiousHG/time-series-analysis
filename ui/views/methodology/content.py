@@ -985,7 +985,7 @@ _PEERS = Tab(
         ),
         Section(
             title="Category percentile ranks",
-            status=Status.PLANNED,
+            status=Status.COMPUTED,
             blocks=(
                 Md(
                     "Within one sub-category, each measure becomes a 0 to 100 score: 100 is the best fund, 0 the worst."
@@ -1002,12 +1002,19 @@ _PEERS = Tab(
                 Example(
                     "Ranked 31st from the bottom of 41 funds: $100 \\times 30 / 40 = 75$, better than 75% of peers."
                 ),
-                Md("Where lower is better (fees, down capture) the measure is ranked with its sign flipped."),
+                Md(
+                    "Where lower is better (fees, down capture) the measure is ranked with its sign flipped. "
+                    "Peers are the **Direct plan, Growth option** version of each fund, so one fund is not counted four "
+                    "times (Direct and Regular, Growth and Income Distribution cum Capital Withdrawal (IDCW)), and "
+                    "IDCW NAVs, which drop at every payout, never distort a rank. Sub-category labels that mean the same "
+                    "thing ('ELSS' and 'ELSS- Tax Saver Fund') are pooled, and groups with fewer than 5 funds get "
+                    "no ranks."
+                ),
             ),
         ),
         Section(
             title="Does performance persist? A quartile transition test",
-            status=Status.PLANNED,
+            status=Status.COMPUTED,
             blocks=(
                 Md(
                     "Sort funds into quartiles (four equal groups) by their calendar-year excess return over the TRI. "
@@ -1049,7 +1056,7 @@ _PEERS = Tab(
         ),
         Section(
             title="Luck versus skill",
-            status=Status.PLANNED,
+            status=Status.COMPUTED,
             blocks=(
                 Md(
                     "Test enough funds and some will look skilled by chance. If no fund in a category of $N$ had any "
@@ -1081,7 +1088,7 @@ _PEERS = Tab(
         ),
         Section(
             title="The scorecard",
-            status=Status.PLANNED,
+            status=Status.COMPUTED,
             blocks=(
                 Md(
                     "Modelled on how institutional raters (Morningstar's People, Process, Parent and Price pillars) "
@@ -1119,7 +1126,10 @@ _PEERS = Tab(
                 Diagram(SCORECARD, height=300),
                 Md(
                     "- **Price** carries 30% because fees are the most reliable predictor of relative performance.\n"
-                    "- No score under 3 years of history.\n"
+                    "- No score under 3 years of history, and none for index funds, Exchange Traded Funds (ETFs) or "
+                    "funds of funds: an information ratio means nothing for a fund built to track an index.\n"
+                    "- If a fund lacks the reliability or parent pillar, the remaining weights are scaled up to sum "
+                    "to 100%.\n"
                     "- Flags: closet indexing ($R^2_{\\text{style}} > 0.97$), oversized small and mid cap funds, and "
                     "benchmarks still on a price basis."
                 ),
@@ -1140,7 +1150,9 @@ ABBREVIATIONS: tuple[Abbreviation, ...] = (
     Abbreviation("CAPM", "Capital Asset Pricing Model", "the model behind beta and alpha"),
     Abbreviation("DSR", "Deflated Sharpe Ratio", "a Sharpe ratio adjusted for having picked the best of many"),
     Abbreviation("ELSS", "Equity Linked Savings Scheme", "tax-saving equity funds with a 3-year lock-in"),
+    Abbreviation("ETF", "Exchange Traded Fund", "a fund listed on the stock exchange, usually tracking an index"),
     Abbreviation("FDR", "False Discovery Rate", "the share of 'significant' results expected to be luck"),
+    Abbreviation("IDCW", "Income Distribution cum Capital Withdrawal", "the payout option, formerly called dividend"),
     Abbreviation("IR", "Information Ratio", "excess return per unit of tracking error"),
     Abbreviation("MF", "Mutual Fund", "a pooled investment run by an AMC and priced daily by its NAV"),
     Abbreviation("NAV", "Net Asset Value", "the price of one unit of a fund"),
@@ -1207,7 +1219,7 @@ INDEX: tuple[IndexRow, ...] = (
     IndexRow(
         "Benchmark",
         "Excess return, tracking error, information ratio",
-        "excess_3y, excess_5y, te_3y, ir_3y, ir_5y, gross_ir_3y",
+        "excess_3y, excess_5y, te_3y, te_5y, ir_3y, ir_5y, gross_ir_3y, gross_ir_5y",
         "weekly",
         "metrics cache",
         Status.COMPUTED,
@@ -1313,16 +1325,40 @@ INDEX: tuple[IndexRow, ...] = (
         _PEERS.title,
     ),
     IndexRow(
-        "Peers", "Category percentile ranks", "planned", "sub-category", "Screen tab", Status.PLANNED, _PEERS.title
+        "Peers",
+        "Category percentile ranks",
+        "add_category_ranks",
+        "Direct Growth peers",
+        "services/mf/peer.py",
+        Status.COMPUTED,
+        _PEERS.title,
     ),
     IndexRow(
-        "Peers", "Quartile persistence test", "planned", "calendar years", "Category lens", Status.PLANNED, _PEERS.title
+        "Peers",
+        "Quartile persistence test",
+        "persistence_matrix",
+        "calendar years",
+        "services/mf/peer.py",
+        Status.COMPUTED,
+        _PEERS.title,
     ),
     IndexRow(
-        "Peers", "Luck vs skill count, FDR", "planned", "per category", "Category lens", Status.PLANNED, _PEERS.title
+        "Peers",
+        "Luck vs skill count, FDR",
+        "luck_vs_skill",
+        "per category",
+        "services/mf/peer.py",
+        Status.COMPUTED,
+        _PEERS.title,
     ),
     IndexRow(
-        "Peers", "Composite scorecard", "planned", "category percentiles", "Screen tab", Status.PLANNED, _PEERS.title
+        "Peers",
+        "Composite scorecard",
+        "fund_scorecard",
+        "category percentiles",
+        "services/mf/peer.py",
+        Status.COMPUTED,
+        _PEERS.title,
     ),
 )
 

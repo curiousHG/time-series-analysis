@@ -54,7 +54,7 @@ _WEEKS_PER_YEAR = 52
 _RF_WEEKLY = RISK_FREE_ANNUAL / _WEEKS_PER_YEAR
 _EVIDENCE_KEYS = (
     "vol_3y", "sharpe_3y", "sortino_3y", "max_dd_3y", "psr_3y",
-    "excess_3y", "excess_5y", "alpha_3y", "beta_3y", "te_3y", "ir_3y", "ir_5y", "gross_ir_3y",
+    "excess_3y", "excess_5y", "alpha_3y", "beta_3y", "te_3y", "ir_3y", "ir_5y", "gross_ir_3y", "te_5y", "gross_ir_5y",
     "up_capture_3y", "down_capture_3y", "beat_rate_1y_windows",
     "style_alpha_3y", "style_alpha_t_3y", "style_r2_3y",
 )  # fmt: skip
@@ -165,7 +165,7 @@ def _relative_metrics(
         weekly_fund, weekly_bench = _weekly_pair(fund_5y, benchmark.loc[fund_5y.index[0] : fund_5y.index[-1]])
         stats = excess_and_ir(weekly_fund, weekly_bench, _WEEKS_PER_YEAR, ter)
         if stats is not None:
-            out["excess_5y"], out["ir_5y"] = stats.excess, stats.ir
+            out.update(excess_5y=stats.excess, te_5y=stats.te, ir_5y=stats.ir, gross_ir_5y=stats.gross_ir)
     out["beat_rate_1y_windows"] = rolling_beat_rate(nav, (1.0 + benchmark).cumprod(), TRADING_DAYS)
     return out
 

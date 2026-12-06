@@ -118,6 +118,8 @@ def test_index_like_fund_gets_tri_relative_evidence(monkeypatch):
     assert out["benchmark_basis"] == br.BASIS_TRI
     assert out["excess_3y"] == pytest.approx(-drag, abs=0.003)
     assert out["excess_5y"] == pytest.approx(-drag, abs=0.003)
+    assert out["te_5y"] > 0
+    assert out["gross_ir_5y"] > out["ir_5y"]
     assert out["alpha_3y"] == pytest.approx(-drag, abs=0.003)
     assert out["beta_3y"] == pytest.approx(1.0, abs=0.01)
     assert out["up_capture_3y"] == pytest.approx(1.0, abs=0.05)

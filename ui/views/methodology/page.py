@@ -85,7 +85,7 @@ def _render_overview() -> None:
     c3.metric("Planned", counts[Status.PLANNED])
     st.markdown(
         f"{_STATUS_BADGE[Status.LIVE]} is visible in the app today. {_STATUS_BADGE[Status.COMPUTED]} is calculated "
-        "into the metrics table and will appear in the redesigned MF Screener. "
+        "by the services (or stored in the metrics table) and will appear in the redesigned MF Screener. "
         f"{_STATUS_BADGE[Status.PLANNED]} is designed but not built yet."
     )
     table = pd.DataFrame(
