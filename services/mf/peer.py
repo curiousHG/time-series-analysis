@@ -217,7 +217,11 @@ def fund_scorecard(df: pl.DataFrame, weights: ScoreWeights = ScoreWeights()) -> 
     )
     return ranked.with_columns(
         pl.when(eligible).then(numerator / denominator).alias("score"),
-        ((_num(ranked, "style_r2_3y") > CLOSET_R2) & (_num(ranked, "style_alpha_3y") <= 0))
+        (
+            (_num(ranked, "style_r2_3y") > CLOSET_R2)
+            & (_num(ranked, "style_alpha_3y") <= 0)
+            & ~pl.col("category").is_in(list(UNSCORED_CATEGORIES))
+        )
         .fill_null(False)
         .alias("flag_closet_indexer"),
         (pl.col("peer_group").is_in(list(SIZE_FLAG_GROUPS)) & (aum >= size_cutoff)).fill_null(False).alias("flag_size"),

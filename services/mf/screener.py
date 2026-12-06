@@ -31,7 +31,8 @@ def status_cell(status: SourceStatus | None) -> str:
 def build_screener_df() -> pl.DataFrame:
     """Full screener DataFrame: the DB JOIN from `load_screener_view` plus resolved `plan`/`option`.
 
-    AMFI's own `Plan`/`Option` columns win; the name-derived value is the fallback.
+    AMFI's own `Plan`/`Option` columns win; the scheme name is the first fallback and the AdvisorKhoj slug (which
+    names the plan when an older AMFI name does not) the last.
     """
     df = load_screener_view()
     if df.is_empty():
@@ -40,6 +41,7 @@ def build_screener_df() -> pl.DataFrame:
         pl.coalesce(
             pl.col("amfi_plan").map_elements(detect_plan, return_dtype=pl.Utf8),
             pl.col("scheme_name").map_elements(detect_plan, return_dtype=pl.Utf8),
+            pl.col("advisorkhoj_slug").str.replace_all("-", " ").map_elements(detect_plan, return_dtype=pl.Utf8),
         ).alias("plan"),
         pl.coalesce(
             pl.col("amfi_option").map_elements(detect_option, return_dtype=pl.Utf8),

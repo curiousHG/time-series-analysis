@@ -174,18 +174,37 @@ def _is_debt_like(sub_category: str | None) -> bool:
     return any(k in s for k in _DEBT_LIKE_KEYWORDS)
 
 
-def benchmark_for_fund(sub_category: str | None, metadata_benchmark: str | None = None) -> str | None:
-    """Benchmark symbol for CAPM: mappable metadata benchmark, else sub-category benchmark, else Nifty 50.
+_NON_EQUITY_BENCHMARK_KEYWORDS = ("arbitrage", "gold", "silver", "commodit", "price of")
 
-    Debt-like funds with no mapped benchmark return None.
+_NO_DEFAULT_KEYWORDS = ("fof", "fund of funds", "etf", "index", "overseas", "international", "global", "gold", "silver")
+
+_NO_DEFAULT_SUBCATEGORIES = frozenset({"equity funds", "debt funds"})
+
+
+def _is_non_equity_benchmark(metadata_benchmark: str | None) -> bool:
+    s = (metadata_benchmark or "").lower()
+    return any(k in s for k in _NON_EQUITY_BENCHMARK_KEYWORDS)
+
+
+def _has_no_default(sub_category: str | None) -> bool:
+    s = (sub_category or "").strip().lower()
+    return s in _NO_DEFAULT_SUBCATEGORIES or any(k in s for k in _NO_DEFAULT_KEYWORDS)
+
+
+def benchmark_for_fund(sub_category: str | None, metadata_benchmark: str | None = None) -> str | None:
+    """Equity benchmark symbol for CAPM and style metrics, or None when no equity index fits the fund.
+
+    Debt-like and arbitrage funds, and funds benchmarked to a commodity or arbitrage index, get None whatever the
+    factsheet says. Otherwise the mappable factsheet benchmark wins, then the sub-category benchmark. Only active
+    domestic equity funds fall back to the Nifty 50; index funds, ETFs and funds of funds with an unmappable
+    benchmark get None rather than a guess.
     """
-    sym = resolve_benchmark_symbol(metadata_benchmark)
+    if _is_debt_like(sub_category) or _is_non_equity_benchmark(metadata_benchmark):
+        return None
+    sym = resolve_benchmark_symbol(metadata_benchmark) or subcategory_benchmark(sub_category)
     if sym:
         return sym
-    sym = subcategory_benchmark(sub_category)
-    if sym:
-        return sym
-    if _is_debt_like(sub_category):
+    if _has_no_default(sub_category):
         return None
     return "^NSEI"
 

@@ -447,7 +447,9 @@ _BENCHMARKS = Tab(
                     "(SEBI) sub-category, unless its own factsheet names a benchmark: Large Cap funds with the "
                     "Nifty 100, Mid Cap with the Nifty Midcap 150, Small Cap with the Nifty Smallcap 250, and Flexi "
                     "Cap, Multi Cap, Equity Linked Savings Scheme (ELSS) and most other equity funds with the "
-                    "Nifty 500. Debt, arbitrage and index funds of other asset classes have no equity benchmark."
+                    "Nifty 500. Debt and arbitrage funds, and gold or silver funds, get no equity benchmark even "
+                    "when their factsheet names one. Index funds, Exchange Traded Funds (ETFs) and funds of funds "
+                    "use their factsheet index when it can be matched, and otherwise get none rather than a guess."
                 ),
             ),
         ),

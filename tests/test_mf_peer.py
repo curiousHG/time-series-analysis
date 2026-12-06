@@ -370,3 +370,14 @@ def test_family_flows_wiring(monkeypatch):
     assert seen["codes"] == [1, 2]
     assert seen["aggregate"] == ("loaded", "family")
     assert seen["summary"] == ("aggregated", "family", 3)
+
+
+def test_index_funds_are_never_closet_indexers():
+    rows = _scorecard_rows(10)
+    for r in rows:
+        r["category"] = "Index"
+        r["sub_category"] = "Index Funds"
+        r["style_r2_3y"] = 0.999
+        r["style_alpha_3y"] = -0.002
+    out = fund_scorecard(_frame(rows))
+    assert not any(out["flag_closet_indexer"].to_list())

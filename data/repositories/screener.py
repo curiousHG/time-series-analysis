@@ -41,6 +41,7 @@ def load_screener_view() -> pl.DataFrame:
             MfRegistry.nav_status,
             MfRegistry.holdings_status,
             MfRegistry.metadata_status,
+            MfRegistry.advisorkhoj_slug,
             *METRIC_COLS,
         )
         .select_from(AmfiScheme)
