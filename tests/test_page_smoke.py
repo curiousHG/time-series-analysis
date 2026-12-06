@@ -18,6 +18,7 @@ PAGES = (
     "ui/views/stock_analysis/page.py",
     "ui/views/stock_screener/page.py",
     "ui/views/backtest_lab/page.py",
+    "ui/views/methodology/page.py",
     "ui/views/settings/page.py",
 )
 
