@@ -453,7 +453,7 @@ _BENCHMARKS = Tab(
         ),
         Section(
             title="Total Return Index (TRI) versus price index",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "A **price index** follows only the share prices. A **Total Return Index (TRI)** also reinvests "
@@ -498,7 +498,7 @@ _BENCHMARKS = Tab(
         ),
         Section(
             title="Excess return",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md("**Excess return** is how much more per year the fund made than its benchmark TRI:"),
                 Eq(r"\text{Excess return} = \text{CAGR}_{\text{fund}} - \text{CAGR}_{\text{benchmark}}"),
@@ -516,7 +516,7 @@ _BENCHMARKS = Tab(
         ),
         Section(
             title="Tracking error",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "**Tracking error** measures how far the fund wanders from its benchmark: the volatility of the "
@@ -538,7 +538,7 @@ _BENCHMARKS = Tab(
         ),
         Section(
             title="Information ratio",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "The **Information Ratio (IR)** is excess return per unit of tracking error: how much extra the "
@@ -632,7 +632,7 @@ _BENCHMARKS = Tab(
         ),
         Section(
             title="Up and down capture",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "**Up capture** asks what share of the benchmark's rising months the fund kept; **down capture** "
@@ -668,7 +668,7 @@ _BENCHMARKS = Tab(
         ),
         Section(
             title="Rolling beat rate",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Look at every one-year stretch in the fund's history, ending on each trading day. In what share "
@@ -758,7 +758,7 @@ _RISK_ADJUSTED = Tab(
         ),
         Section(
             title="Probabilistic Sharpe Ratio (PSR)",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "A Sharpe ratio measured over three years is only an estimate; a lucky stretch can produce a good "
@@ -837,7 +837,7 @@ _STYLE = Tab(
     sections=(
         Section(
             title="The idea",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Any equity fund behaves partly like a mix of cheap index funds: some large caps, some small "
@@ -849,7 +849,7 @@ _STYLE = Tab(
         ),
         Section(
             title="Returns-Based Style Analysis (Sharpe 1992)",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md("Find the mix of factor indices whose weekly returns track the fund's most closely. In words:"),
                 Eq(
@@ -889,7 +889,7 @@ _STYLE = Tab(
         ),
         Section(
             title="Selection alpha, t-statistic and R squared",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Each week, the part of the fund's return that the style mix did not deliver is its **selection return**:"
@@ -933,7 +933,7 @@ _STYLE = Tab(
         ),
         Section(
             title="Reading a fund",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md("How the numbers from tabs 1 to 5 combine when judging one fund:"),
                 Diagram(READING_A_FUND, height=330),
@@ -951,7 +951,7 @@ _PEERS = Tab(
     sections=(
         Section(
             title="Net flows from Assets Under Management (AUM)",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "The Association of Mutual Funds in India (AMFI) publishes each fund's **Average Assets Under "
@@ -985,7 +985,7 @@ _PEERS = Tab(
         ),
         Section(
             title="Category percentile ranks",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Within one sub-category, each measure becomes a 0 to 100 score: 100 is the best fund, 0 the worst."
@@ -1014,7 +1014,7 @@ _PEERS = Tab(
         ),
         Section(
             title="Does performance persist? A quartile transition test",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Sort funds into quartiles (four equal groups) by their calendar-year excess return over the TRI. "
@@ -1056,7 +1056,7 @@ _PEERS = Tab(
         ),
         Section(
             title="Luck versus skill",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Test enough funds and some will look skilled by chance. If no fund in a category of $N$ had any "
@@ -1088,7 +1088,7 @@ _PEERS = Tab(
         ),
         Section(
             title="The scorecard",
-            status=Status.COMPUTED,
+            status=Status.LIVE,
             blocks=(
                 Md(
                     "Modelled on how institutional raters (Morningstar's People, Process, Parent and Price pillars) "
@@ -1203,8 +1203,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Volatility, max drawdown (3Y)",
         "vol_3y, max_dd_3y",
         "daily, 756 days",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _RISK.title,
     ),
     IndexRow(
@@ -1212,8 +1212,8 @@ INDEX: tuple[IndexRow, ...] = (
         "TRI vs price basis",
         "benchmark_symbol, benchmark_basis",
         "index_tri",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _BENCHMARKS.title,
     ),
     IndexRow(
@@ -1221,8 +1221,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Excess return, tracking error, information ratio",
         "excess_3y, excess_5y, te_3y, te_5y, ir_3y, ir_5y, gross_ir_3y, gross_ir_5y",
         "weekly",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _BENCHMARKS.title,
     ),
     IndexRow(
@@ -1239,8 +1239,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Alpha, beta (3Y)",
         "alpha_3y, beta_3y",
         "daily, 756 days",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _BENCHMARKS.title,
     ),
     IndexRow(
@@ -1248,8 +1248,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Up / down capture",
         "up_capture_3y, down_capture_3y",
         "monthly",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _BENCHMARKS.title,
     ),
     IndexRow(
@@ -1257,8 +1257,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Rolling 1Y beat rate",
         "beat_rate_1y_windows",
         "daily, full history",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _BENCHMARKS.title,
     ),
     IndexRow(
@@ -1275,8 +1275,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Sharpe, Sortino (3Y)",
         "sharpe_3y, sortino_3y",
         "daily, 756 days",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _RISK_ADJUSTED.title,
     ),
     IndexRow(
@@ -1284,8 +1284,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Probabilistic Sharpe Ratio",
         "psr_3y",
         "weekly",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _RISK_ADJUSTED.title,
     ),
     IndexRow(
@@ -1302,8 +1302,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Factor style weights",
         "style_weights_3y",
         "weekly, 7 factors + cash",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _STYLE.title,
     ),
     IndexRow(
@@ -1311,8 +1311,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Selection alpha, t-statistic, R²",
         "style_alpha_3y, style_alpha_t_3y, style_r2_3y",
         "weekly",
-        "metrics cache",
-        Status.COMPUTED,
+        "Screener: Screen, Compare",
+        Status.LIVE,
         _STYLE.title,
     ),
     IndexRow(
@@ -1320,8 +1320,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Net flows, flow %",
         "flow_cr, flow_pct",
         "quarterly AMFI AUM",
-        "services/mf/flows.py",
-        Status.COMPUTED,
+        "Screener: Category lens, Compare",
+        Status.LIVE,
         _PEERS.title,
     ),
     IndexRow(
@@ -1329,8 +1329,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Category percentile ranks",
         "add_category_ranks",
         "Direct Growth peers",
-        "services/mf/peer.py",
-        Status.COMPUTED,
+        "Screener: Category lens",
+        Status.LIVE,
         _PEERS.title,
     ),
     IndexRow(
@@ -1338,8 +1338,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Quartile persistence test",
         "persistence_matrix",
         "calendar years",
-        "services/mf/peer.py",
-        Status.COMPUTED,
+        "Screener: Category lens",
+        Status.LIVE,
         _PEERS.title,
     ),
     IndexRow(
@@ -1347,8 +1347,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Luck vs skill count, FDR",
         "luck_vs_skill",
         "per category",
-        "services/mf/peer.py",
-        Status.COMPUTED,
+        "Screener: Category lens",
+        Status.LIVE,
         _PEERS.title,
     ),
     IndexRow(
@@ -1356,8 +1356,8 @@ INDEX: tuple[IndexRow, ...] = (
         "Composite scorecard",
         "fund_scorecard",
         "category percentiles",
-        "services/mf/peer.py",
-        Status.COMPUTED,
+        "Screener: Category lens",
+        Status.LIVE,
         _PEERS.title,
     ),
 )

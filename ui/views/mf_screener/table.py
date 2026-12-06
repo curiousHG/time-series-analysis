@@ -26,12 +26,17 @@ from ui.components.screener_grid import clicked_cell_value, render_screener_grid
 from ui.state.loaders import clear_fund_data_caches
 from ui.state.navigation import open_fund_in_analysis
 
+FLAG_COLS = ("flag_closet_indexer", "flag_size", "flag_price_basis")
+
 __all__ = ["render_open_action", "render_table"]
 
 
 def _build_display_pdf(filtered: pl.DataFrame, visible_metrics: list[str]) -> pd.DataFrame:
     """Project + rename + percent-scale the screener frame to match the AgGrid display."""
     pdf = filtered.to_pandas()
+    for flag in FLAG_COLS:
+        if flag in pdf.columns:
+            pdf[flag] = pdf[flag].map(lambda v: "Yes" if v is not None and bool(v) else "")
 
     pdf["NAV"] = pdf["nav_status"].apply(status_cell) if "nav_status" in pdf.columns else "—"
     pdf["Holdings"] = pdf["holdings_status"].apply(status_cell) if "holdings_status" in pdf.columns else "—"

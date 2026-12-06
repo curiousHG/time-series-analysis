@@ -230,7 +230,7 @@ class MfSchemeMetrics(SQLModel, table=True):
     style_alpha_3y: float | None = None
     style_alpha_t_3y: float | None = None
     style_r2_3y: float | None = None
-    style_weights_3y: dict | None = Field(default=None, sa_column=Column(JSONB, nullable=True))
+    style_weights_3y: dict | None = Field(default=None, sa_column=Column(JSONB(none_as_null=True), nullable=True))
     benchmark_symbol: str | None = None
     benchmark_basis: str | None = None
 

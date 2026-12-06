@@ -7,6 +7,7 @@ import re
 import pytest
 
 from core.models import MfSchemeMetrics
+from services.mf import evidence_math, peer
 from ui.views.methodology.content import (
     ABBREVIATIONS,
     INDEX,
@@ -78,13 +79,21 @@ def test_index_rows_point_at_real_tabs():
         assert row.tab in titles, row
 
 
-@pytest.mark.parametrize("row", [r for r in INDEX if r.where in {"metrics cache", "Screener", "Screener, Risk map"}])
-def test_index_metric_columns_exist(row):
+_FLOW_COLUMNS = {"flow_cr", "flow_pct"}
+
+
+@pytest.mark.parametrize("row", [r for r in INDEX if r.status != Status.PLANNED])
+def test_index_names_real_columns_or_functions(row):
     for token in (t.strip() for t in row.columns.split(",")):
         if token.endswith("*"):
             assert any(c.startswith(token[:-1]) for c in _METRIC_COLUMNS), token
         else:
-            assert token in _METRIC_COLUMNS, token
+            assert (
+                token in _METRIC_COLUMNS
+                or token in _FLOW_COLUMNS
+                or hasattr(peer, token)
+                or hasattr(evidence_math, token)
+            ), token
 
 
 def test_inline_math_delimiters_are_balanced():

@@ -17,6 +17,7 @@ from mutual_funds.metric_catalog import (
 )
 from services.mf.screener import nifty_1y_cagr
 from ui.state.loaders import load_metrics_cached, load_screener_df_cached
+from ui.views.mf_screener.holdings import held_scheme_names
 
 if TYPE_CHECKING:
     import pandas as pd
@@ -26,7 +27,6 @@ def render_risk_return_chart(filtered: pl.DataFrame) -> None:
     if filtered.height == 0 or "vol_1y" not in filtered.columns:
         return
 
-    st.divider()
     st.subheader(f"Risk vs Return — filtered universe ({filtered.height:,} funds)")
 
     cc1, cc2, cc3, cc4, cc5, cc6 = st.columns([2, 2, 1, 1, 1, 1])
@@ -34,7 +34,7 @@ def render_risk_return_chart(filtered: pl.DataFrame) -> None:
         "X-axis (risk)",
         options=list(RISK_AXIS_OPTIONS.keys()),
         format_func=lambda k: RISK_AXIS_OPTIONS[k][1],
-        index=1,
+        index=0,
         key="screener_chart_x",
     )
     return_choice = cc2.selectbox(
@@ -46,7 +46,7 @@ def render_risk_return_chart(filtered: pl.DataFrame) -> None:
     )
     color_mode = cc3.selectbox(
         "Bubble colour",
-        options=("Sharpe", "Sortino", "Category", "Asset class"),
+        options=("Score", "Sharpe", "Sortino", "Category", "Asset class"),
         index=0,
         key="screener_chart_color",
     )
@@ -158,18 +158,13 @@ def _holdings_overlay(
     """
     from mutual_funds.display import unique_short_names  # noqa: PLC0415 — deferred with the chart deps
     from services.mf.metrics_math import portfolio_axis_metrics  # noqa: PLC0415
-    from services.portfolio.analytics import fund_values_from_nav  # noqa: PLC0415
     from services.portfolio.value import build_portfolio_returns_series, get_mapped_data  # noqa: PLC0415
     from ui.state.loaders import load_txn_data  # noqa: PLC0415
 
-    txn = load_txn_data()
-    result = get_mapped_data(txn) if txn is not None else None
-    if result is None:
-        return None, None
-    mapped, portfolio_nav = result
-    held = sorted(fund_values_from_nav(mapped, portfolio_nav))
+    held = held_scheme_names()
     if not held:
         return None, None
+    mapped, portfolio_nav = get_mapped_data(load_txn_data())
 
     overlay = load_screener_df_cached().filter(pl.col("scheme_name").is_in(held)).to_pandas()
     if overlay.empty or risk_db_col not in overlay.columns:
@@ -238,7 +233,10 @@ def _draw_scatter(
 
     color_continuous = False
     color_label = None
-    if color_mode == "Sharpe" and "sharpe_1y" in chart_pdf.columns:
+    if color_mode == "Score" and "score" in chart_pdf.columns:
+        chart_pdf["__color__"] = chart_pdf["score"]
+        color_continuous, color_label = True, "Score"
+    elif color_mode == "Sharpe" and "sharpe_1y" in chart_pdf.columns:
         chart_pdf["__color__"] = chart_pdf["sharpe_1y"]
         color_continuous, color_label = True, "Sharpe"
     elif color_mode == "Sortino" and "sortino_1y" in chart_pdf.columns:

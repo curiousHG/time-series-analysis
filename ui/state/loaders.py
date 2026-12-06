@@ -49,6 +49,8 @@ from stocks.constants import to_bare_symbol
 
 if TYPE_CHECKING:
     from data.repositories.index_ohlcv import IndexValuation
+    from services.mf.compare import FundSeries
+    from services.mf.peer import Persistence
     from services.stock.sync import AddedStocks
 
 TTL_FAST = 300
@@ -169,6 +171,56 @@ def get_short_names(scheme_names: tuple[str, ...]) -> dict[str, str]:
 def load_screener_df_cached() -> pl.DataFrame:
     """Cached wrapper around build_screener_df; assembly lives in the service module."""
     return build_screener_df()
+
+
+@st.cache_data(ttl=TTL_FAST, show_spinner="Scoring funds…")
+def load_scorecard_cached(weights: tuple[float, float, float, float]) -> pl.DataFrame:
+    """Screener frame plus peer percentiles, blended score and caveat flags for the given pillar weights."""
+    from services.mf.peer import ScoreWeights, fund_scorecard  # noqa: PLC0415 — defers scipy off the app-boot path
+
+    return fund_scorecard(load_screener_df_cached(), ScoreWeights(*weights))
+
+
+@st.cache_data(ttl=TTL_DAILY, show_spinner="Computing persistence…")
+def load_persistence_cached(scheme_names: tuple[str, ...], benchmark_symbol: str) -> "Persistence | None":
+    from services.mf.peer import persistence_matrix  # noqa: PLC0415
+
+    return persistence_matrix(scheme_names, benchmark_symbol)
+
+
+@st.cache_data(ttl=TTL_DAILY, show_spinner="Loading flows…")
+def load_peer_group_flows_cached(scheme_codes: tuple[int, ...]) -> pl.DataFrame:
+    from services.mf.compare import peer_group_flows  # noqa: PLC0415
+
+    return peer_group_flows(scheme_codes)
+
+
+@st.cache_data(ttl=TTL_DAILY, show_spinner="Loading AMFI AUM flows (first load can take ~30 s)…")
+def load_family_flows_cached(scheme_codes: tuple[int, ...]) -> pl.DataFrame:
+    from services.mf.peer import family_flows  # noqa: PLC0415
+
+    return family_flows(scheme_codes)
+
+
+@st.cache_data(ttl=TTL_HOURLY, show_spinner="Loading fund history…")
+def load_fund_series_cached(scheme_name: str, benchmark_symbol: str | None, years: int) -> "FundSeries | None":
+    from services.mf.compare import fund_series  # noqa: PLC0415
+
+    return fund_series(scheme_name, benchmark_symbol, years=years)
+
+
+@st.cache_data(ttl=TTL_DAILY, show_spinner="Estimating style drift…")
+def load_style_drift_cached(scheme_name: str) -> pd.DataFrame:
+    from services.mf.compare import fund_style_drift  # noqa: PLC0415
+
+    return fund_style_drift(scheme_name)
+
+
+@st.cache_data(ttl=TTL_HOURLY, show_spinner=False)
+def load_style_weights_cached(scheme_codes: tuple[int, ...]) -> dict[int, dict[str, float]]:
+    from services.mf.compare import style_weights  # noqa: PLC0415
+
+    return style_weights(scheme_codes)
 
 
 @st.cache_data(ttl=TTL_HOURLY, show_spinner="Loading risk metrics…")
@@ -380,6 +432,13 @@ def clear_fund_data_caches() -> None:
         load_holdings_db_cached,
         load_fund_holdings_detail_cached,
         load_holdings_counts_cached,
+        load_scorecard_cached,
+        load_persistence_cached,
+        load_peer_group_flows_cached,
+        load_family_flows_cached,
+        load_fund_series_cached,
+        load_style_drift_cached,
+        load_style_weights_cached,
     ):
         loader.clear()
 

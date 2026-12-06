@@ -27,7 +27,13 @@ FILTER_DEFAULTS = {
     "screener_min_age": 0.0,
     "screener_only_untracked": False,
     "screener_has_nav": False,
-    "screener_visible_metrics": list(DEFAULT_VISIBLE_METRICS),
+    "screener_custom_metrics": list(DEFAULT_VISIBLE_METRICS),
+    "screener_columns_mode": "Evidence",
+    "screener_with_flows": False,
+    "screener_w_price": 30,
+    "screener_w_process": 40,
+    "screener_w_reliability": 20,
+    "screener_w_parent": 10,
 }
 SLIDER_DEFAULTS = {
     "screener_cagr_min": -50,

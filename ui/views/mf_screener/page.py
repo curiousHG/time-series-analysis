@@ -1,58 +1,25 @@
-"""MF Screener page entry. Orchestrates the four UI sections (sidebar filters, AgGrid
-table, risk-vs-return chart, inline add-to-tracked) over services.mf.screener."""
+"""MF Screener page entry. Sidebar filters feed four tabs (Screen, Category lens, Compare, Risk map) over the
+scored screener frame from services.mf.peer."""
 
 from __future__ import annotations
 
-import polars as pl
 import streamlit as st
 
-from core.enums import SourceStatus
-from services.mf.registry import list_tracked
 from services.mf.screener import apply_filters
 from ui.components.chrome import page_header
-from ui.state.loaders import load_amfi_status_cached, load_screener_df_cached
-from ui.views.mf_screener.backfill import DISPLAY_ORDER_KEY, render_inline_backfill
-from ui.views.mf_screener.chart import render_risk_return_chart
+from ui.state.loaders import load_amfi_status_cached, load_scorecard_cached, load_screener_df_cached
+from ui.views.mf_screener import category_tab, compare_tab, risk_map_tab, screen_tab
 from ui.views.mf_screener.filters import render_sidebar
-from ui.views.mf_screener.table import render_open_action, render_table
-
-
-def _render_universe_summary(amfi_count: int, filtered: pl.DataFrame) -> None:
-    """Header metrics, inline add-to-tracked controls, and per-source availability."""
-    tracked_df = list_tracked()
-    tracked_count = tracked_df.height
-
-    nav_count = metadata_count = holdings_count = 0
-    if tracked_count:
-        nav_count = tracked_df.filter(pl.col("navStatus") == SourceStatus.AVAILABLE).height
-        metadata_count = tracked_df.filter(pl.col("metadataStatus") == SourceStatus.AVAILABLE).height
-        holdings_count = tracked_df.filter(pl.col("holdingsStatus") == SourceStatus.AVAILABLE).height
-
-    m1, m2, m3, m4 = st.columns([1, 1, 1, 2], vertical_alignment="bottom")
-    m1.metric("All schemes (AMFI)", f"{amfi_count:,}", help="The full searchable AMFI universe.")
-    m2.metric(
-        "With data loaded",
-        f"{tracked_count:,}",
-        help="Funds with fetched NAV/metadata; metrics and the chart only appear for these.",
-    )
-    render_inline_backfill(filtered, m3, m4)
-
-    if tracked_count:
-        st.caption(
-            f"Of {tracked_count:,} loaded — "
-            f"NAV: **{nav_count:,}** · Metadata: **{metadata_count:,}** · Holdings: **{holdings_count:,}**."
-        )
-
 
 _amfi_count = load_amfi_status_cached().scheme_count
 if _amfi_count == 0:
     st.warning("AMFI master data not loaded. Run **Sync AMFI Master** from Settings first.")
     st.stop()
 
-page_header("MF Screener", "The AMFI universe with cached risk and return metrics")
-_df = load_screener_df_cached()
+page_header("MF Screener", "The AMFI universe with cached risk, return and peer-relative evidence")
 
-_state = render_sidebar(_df)
+_state = render_sidebar(load_screener_df_cached())
+_df = load_scorecard_cached(_state.score_weights)
 
 _filtered = apply_filters(
     _df,
@@ -73,14 +40,12 @@ _filtered = apply_filters(
     dd_min=_state.dd_min,
 )
 
-_render_universe_summary(_amfi_count, _filtered)
-st.caption(f"{_filtered.height:,} of {_df.height:,} schemes match · click a fund name to open it in MF Analysis")
-
-_, _grid_response = render_table(_filtered, _state.visible_metrics, _state.aggrid_theme)
-render_open_action(_grid_response)
-
-_grid_data = _grid_response.get("data")
-if _grid_data is not None and len(_grid_data) and "Scheme" in _grid_data.columns:
-    st.session_state[DISPLAY_ORDER_KEY] = _grid_data["Scheme"].tolist()
-
-render_risk_return_chart(_filtered)
+_screen, _category, _compare, _risk_map = st.tabs(["Screen", "Category lens", "Compare", "Risk map"])
+with _screen:
+    screen_tab.render(_filtered, _df.height, _amfi_count, _state.aggrid_theme)
+with _category:
+    category_tab.render(_filtered, _df)
+with _compare:
+    compare_tab.render(_filtered, _df)
+with _risk_map:
+    risk_map_tab.render(_filtered)

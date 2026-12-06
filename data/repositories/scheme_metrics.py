@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 import logging
+import math
 from typing import Any
 
 import polars as pl
@@ -53,6 +54,13 @@ def _last_row_per_scheme_code(payload: list[dict[str, Any]]) -> list[dict[str, A
     return list({d["scheme_code"]: d for d in payload}.values())
 
 
+def _null_if_nan(value: Any) -> Any:
+    """Missing metrics are stored as SQL NULL, never as a float NaN that counts as a value."""
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
+
+
 @timeit("scheme_metrics.upsert_many")
 def upsert_metrics(rows: list[dict[str, Any]]) -> int:
     """Bulk-upsert metric rows keyed by `scheme_name` (resolved to scheme_code, minting synthetic codes). Returns
@@ -69,7 +77,7 @@ def upsert_metrics(rows: list[dict[str, Any]]) -> int:
             continue
         d = {"scheme_code": name_to_code[name]}
         for f in METRIC_FIELDS:
-            d[f] = r.get(f)
+            d[f] = _null_if_nan(r.get(f))
         d["computed_at"] = r.get("computed_at") or now
         d["computed_at_nav_date"] = r.get("computed_at_nav_date") or r.get("last_nav_date")
         payload.append(d)
