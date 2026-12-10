@@ -8,7 +8,7 @@ import streamlit as st
 from services.mf.screener import apply_filters
 from ui.components.chrome import page_header
 from ui.state.loaders import load_amfi_status_cached, load_scorecard_cached, load_screener_df_cached
-from ui.views.mf_screener import category_tab, compare_tab, risk_map_tab, screen_tab
+from ui.views.mf_screener import builder_tab, category_tab, compare_tab, risk_map_tab, screen_tab
 from ui.views.mf_screener.filters import render_sidebar
 
 _amfi_count = load_amfi_status_cached().scheme_count
@@ -40,12 +40,16 @@ _filtered = apply_filters(
     dd_min=_state.dd_min,
 )
 
-_screen, _category, _compare, _risk_map = st.tabs(["Screen", "Category lens", "Compare", "Risk map"])
+_screen, _category, _compare, _builder, _risk_map = st.tabs(
+    ["Screen", "Category lens", "Compare", "Builder", "Risk map"]
+)
 with _screen:
     screen_tab.render(_filtered, _df.height, _amfi_count, _state.aggrid_theme)
 with _category:
     category_tab.render(_filtered, _df)
 with _compare:
     compare_tab.render(_filtered, _df)
+with _builder:
+    builder_tab.render(_df)
 with _risk_map:
     risk_map_tab.render(_filtered)

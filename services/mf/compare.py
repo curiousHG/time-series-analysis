@@ -46,7 +46,7 @@ class FundSeries:
     calendar_excess: pd.Series
 
 
-def _clean_nav(nav: pd.Series) -> pd.Series:
+def clean_nav(nav: pd.Series) -> pd.Series:
     """Positive, split-adjusted NAV with implausible (>100%) daily moves neutralised."""
     nav = nav[nav > 0]
     if nav.empty:
@@ -95,7 +95,7 @@ def fund_series(scheme_name: str, benchmark_symbol: str | None, *, years: int = 
     raw = nav_series(scheme_name)
     if len(raw[raw > 0]) < MIN_NAV_POINTS:
         return None
-    nav = _clean_nav(raw)
+    nav = clean_nav(raw)
     bench_daily = pd.Series(dtype=float)
     basis: str | None = None
     if benchmark_symbol:
@@ -163,7 +163,7 @@ def rolling_style(
 
 def fund_style_drift(scheme_name: str) -> pd.DataFrame:
     """Rolling style weights of one fund against the factor total-return indices."""
-    nav = _clean_nav(nav_series(scheme_name))
+    nav = clean_nav(nav_series(scheme_name))
     if len(nav) < MIN_NAV_POINTS:
         return pd.DataFrame()
     factors = factor_total_returns()

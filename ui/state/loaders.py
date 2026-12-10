@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from data.repositories.index_ohlcv import IndexValuation
     from services.mf.compare import FundSeries
     from services.mf.peer import Persistence
+    from services.mf.portfolio_builder import BlendedPortfolio
     from services.stock.sync import AddedStocks
 
 TTL_FAST = 300
@@ -221,6 +222,21 @@ def load_style_weights_cached(scheme_codes: tuple[int, ...]) -> dict[int, dict[s
     from services.mf.compare import style_weights  # noqa: PLC0415
 
     return style_weights(scheme_codes)
+
+
+@st.cache_data(ttl=TTL_HOURLY, show_spinner="Building portfolio…")
+def load_blended_portfolio_cached(
+    weights_items: tuple[tuple[str, float], ...], years: int, benchmark_symbol: str
+) -> "BlendedPortfolio | None":
+    from services.mf.compare import style_weights  # noqa: PLC0415
+    from services.mf.portfolio_builder import build_portfolio  # noqa: PLC0415
+
+    weights = dict(weights_items)
+    rows = load_screener_df_cached().filter(pl.col("scheme_name").is_in(list(weights)))
+    code_by_name = dict(zip(rows["scheme_name"].to_list(), rows["scheme_code"].to_list(), strict=True))
+    ter_by_name = dict(zip(rows["scheme_name"].to_list(), rows["expense_ratio"].to_list(), strict=True))
+    style = style_weights(list(code_by_name.values()))
+    return build_portfolio(weights, code_by_name, ter_by_name, style, years=years, benchmark_symbol=benchmark_symbol)
 
 
 @st.cache_data(ttl=TTL_HOURLY, show_spinner="Loading risk metrics…")
@@ -439,6 +455,7 @@ def clear_fund_data_caches() -> None:
         load_fund_series_cached,
         load_style_drift_cached,
         load_style_weights_cached,
+        load_blended_portfolio_cached,
     ):
         loader.clear()
 

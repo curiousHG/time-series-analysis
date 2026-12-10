@@ -7,7 +7,7 @@ import re
 import pytest
 
 from core.models import MfSchemeMetrics
-from services.mf import evidence_math, peer
+from services.mf import compare, evidence_math, peer, portfolio_builder
 from ui.views.methodology.content import (
     ABBREVIATIONS,
     INDEX,
@@ -91,8 +91,7 @@ def test_index_names_real_columns_or_functions(row):
             assert (
                 token in _METRIC_COLUMNS
                 or token in _FLOW_COLUMNS
-                or hasattr(peer, token)
-                or hasattr(evidence_math, token)
+                or any(hasattr(module, token) for module in (peer, evidence_math, compare, portfolio_builder))
             ), token
 
 
